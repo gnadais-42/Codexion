@@ -1,8 +1,6 @@
 #include "../codexion.h"
 
-static int create_request(t_dongle *dongle, t_coder *coder);
-
-static int create_request(t_dongle *dongle, t_coder *coder)
+int create_request(t_dongle *dongle, t_coder *coder)
 {
     t_request   r;
     int         success;
@@ -17,20 +15,29 @@ static int create_request(t_dongle *dongle, t_coder *coder)
     return (success);
 }
 
-int create_requests(t_coder *coder)
-{
-    if (create_request(coder->left, coder) == 0)
-        return (0);
-    if (create_request(coder->right, coder) == 0)
-        return (0);
-
-    return (1);
-}
-
 void set_last_used(t_dongle *dongle)
 {
     long    time;
 
     time = get_time_ms();
     dongle->last_used = time;
+}
+
+int is_first_in_heap(t_dongle *dongle, int coder_id)
+{
+    return (heap_peek(&dongle->heap).coder_id == coder_id);
+}
+
+void get_dongle_order(t_coder *coder, t_dongle **first, t_dongle **second)
+{
+    if (coder->left < coder->right)
+    {
+        *first = coder->left;
+        *second = coder->right;
+    }
+    else
+    {
+        *first = coder->right;
+        *second = coder->left;
+    }
 }

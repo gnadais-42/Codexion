@@ -1,25 +1,19 @@
 #include "../codexion.h"
-
-static void get_dongle_order(t_coder *coder, t_dongle **first, t_dongle **second);
-static int  acquire_dongle(t_dongle *dongle, t_sim *sim, int coder_id);
+ 
 static int  dongle_off_cooldown(t_dongle *dongle, long cooldown);
-static int  is_first_in_heap(t_dongle *dongle, int coder_id);
-
-static int  is_first_in_heap(t_dongle *dongle, int coder_id)
-{
-    return (heap_peek(&dongle->heap).coder_id == coder_id);
-}
-
+static int  acquire_dongle(t_dongle *dongle, t_sim *sim, int coder_id);
+static int  acquire_one(t_dongle *dongle, t_coder *coder);
+ 
 static int  dongle_off_cooldown(t_dongle *dongle, long cooldown)
 {
     long    curr;
-
+ 
     if (dongle->last_used == 0)
         return (1);
     curr = get_time_ms();
     return (curr - dongle->last_used >= cooldown);
 }
-
+ 
 static int acquire_dongle(t_dongle *dongle, t_sim *sim, int coder_id)
 {
     pthread_mutex_lock(&dongle->mutex);
@@ -28,7 +22,8 @@ static int acquire_dongle(t_dongle *dongle, t_sim *sim, int coder_id)
         if (!is_first_in_heap(dongle, coder_id))
             cond_wait(&dongle->cond, &dongle->mutex, sim->data.t_compile);
         else if (!dongle_off_cooldown(dongle, sim->data.d_cooldown))
-            cond_wait(&dongle->cond, &dongle->mutex, sim->data.d_cooldown - (get_time_ms() - dongle->last_used));
+            cond_wait(&dongle->cond, &dongle->mutex,
+                sim->data.d_cooldown - (get_time_ms() - dongle->last_used));
         else
             break ;
     }
@@ -39,30 +34,28 @@ static int acquire_dongle(t_dongle *dongle, t_sim *sim, int coder_id)
     }
     return (1);
 }
-
-static void get_dongle_order(t_coder *coder, t_dongle **first, t_dongle **second)
+ 
+static int acquire_one(t_dongle *dongle, t_coder *coder)
 {
-    if (coder->left < coder->right)
-    {
-        *first = coder->left;
-        *second = coder->right;
-    }
-    else
-    {
-        *first = coder->right;
-        *second = coder->left;
-    }
+    if (!create_request(dongle, coder))
+        return (0);
+    if (!acquire_dongle(dongle, coder->sim, coder->id))
+        return (0);
+    print_message(coder->sim, coder, "has taken a dongle");
+    return (1);
 }
-
+ 
 int acquire_dongles(t_coder *coder)
 {
     t_dongle    *first;
     t_dongle    *second;
-
+ 
     get_dongle_order(coder, &first, &second);
-    if (!acquire_dongle(first, coder->sim, coder->id))
+    if (!acquire_one(first, coder))
         return (0);
-    if (!acquire_dongle(second, coder->sim, coder->id))
+    if (first == second)
+        return (1);
+    if (!acquire_one(second, coder))
     {
         pthread_mutex_unlock(&first->mutex);
         return (0);

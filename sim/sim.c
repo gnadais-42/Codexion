@@ -14,11 +14,16 @@ t_sim   *create_simulation(char *argv[])
     sim->data = create_data(argv);
     sim->dongles = create_dongles(sim->data.n_coders, sim->data.schedule);
     if (!sim->dongles)
+    {
         destroy_simulation(sim);
+        return (NULL);
+    }
     sim->coders = create_coders(sim->dongles, sim->data.n_coders, sim);
     if (!sim->coders)
+    {
         destroy_simulation(sim);
-    
+        return (NULL);
+    }
     return (sim);
 }
 
@@ -30,7 +35,7 @@ void    destroy_simulation(t_sim *sim)
     while (i < sim->thread_count)
         pthread_join(sim->coders[i++].thread, NULL);
     if (sim->monitor_created)
-        pthread_join(sim->monitor, NULL); // Talvez seja melhor trocar a ordem destes joins
+        pthread_join(sim->monitor, NULL);
     destroy_dongles(sim->dongles, sim->data.n_coders);
     destroy_coders(sim->coders, sim->data.n_coders);
 
@@ -46,7 +51,10 @@ int start_simulation(t_sim *sim)
 
     i = 0;
     sim->start_time = get_time_ms();
+    while (i < sim->data.n_coders)
+        sim->coders[i++].last_compiled = sim->start_time;
     sim->stopped = 0;
+    i = 0;
     while (i < sim->data.n_coders)
     {
         if (pthread_create(&sim->coders[i].thread, NULL, coder_routine, &sim->coders[i]) != 0)

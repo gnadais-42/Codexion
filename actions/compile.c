@@ -5,8 +5,6 @@ int compile(t_coder *coder)
     long    time;
 
     time = coder->sim->data.t_compile;
-    if (create_requests(coder) == 0)
-        return (0);
     if (acquire_dongles(coder) == 0)
         return (0);
     if (sim_stopped(coder->sim))
@@ -19,4 +17,3 @@ int compile(t_coder *coder)
     print_times_compiled(coder);
     return (1);
 }
-

@@ -13,5 +13,6 @@ static void release_dongle(t_dongle *dongle)
 void    release_dongles(t_coder *coder)
 {
     release_dongle(coder->left);
-    release_dongle(coder->right);
+    if (coder->left != coder->right)
+        release_dongle(coder->right);
 }
