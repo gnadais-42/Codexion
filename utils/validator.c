@@ -1,9 +1,16 @@
-#include "../codexion.h"
+/* ************************************************************************** */
+/*                                                                            */
+/*                                                        :::      ::::::::   */
+/*   validator.c                                        :+:      :+:    :+:   */
+/*                                                    +:+ +:+         +:+     */
+/*   By: gnadais- <gnadais-@student.42porto.com>    +#+  +:+       +#+        */
+/*                                                +#+#+#+#+#+   +#+           */
+/*   Created: 2026/12/16 18:57:20 by gnadais-          #+#    #+#             */
+/*   Updated: 2026/12/16 18:57:20 by gnadais-         ###   ########.fr       */
+/*                                                                            */
+/* ************************************************************************** */
 
-static int	overflow(char *number, char sign);
-static int	is_number_valid(char *number);
-static int	is_all_digit(char *number);
-static void	skip_leading_zeros(char **number);
+#include "../codexion.h"
 
 static void	skip_leading_zeros(char **number)
 {
@@ -13,7 +20,6 @@ static void	skip_leading_zeros(char **number)
 		(*number)++;
 	if (!**number)
 		(*number)--;
-	return ;
 }
 
 static int	overflow(char *number, char sign)
@@ -49,55 +55,49 @@ static int	is_all_digit(char *number)
 	return (1);
 }
 
-static int	is_number_valid(char *number)
+static int	is_number_valid(char *number, int min)
 {
 	char	sign;
-	int	n;
+	int		n;
 
 	n = atoi(number);
-	while (*number == ' ')
-		number++;
+	sign = '+';
 	if (*number == '-' && *(number + 1))
 	{
 		number++;
 		sign = '-';
 	}
-	else
-	{
-		if (*number == '+' && *(number + 1))
-			number++;
-		sign = '+';
-	}
+	else if (*number == '+' && *(number + 1))
+		number++;
 	if (overflow(number, sign))
 		return (0);
-	if (n < 1)
+	if (n < min)
 		return (0);
 	return (1);
 }
 
-int validator(int argc, char *argv[])
+/*
+** number_of_coders must be at least 1, the other numbers at least 0,
+** and the scheduler exactly "fifo" or "edf".
+*/
+int	validator(int argc, char *argv[])
 {
+	int	i;
+	int	min;
+
 	if (argc != 9)
 		return (0);
-	for (int i = 1; i < 8; i++){
-		if (!is_all_digit(argv[i]))
+	i = 1;
+	while (i < 8)
+	{
+		min = 0;
+		if (i == 1)
+			min = 1;
+		if (!is_all_digit(argv[i]) || !is_number_valid(argv[i], min))
 			return (0);
-		if (!is_number_valid(argv[i]))
-			return (0);
+		i++;
 	}
 	if (strcmp(argv[8], "fifo") != 0 && strcmp(argv[8], "edf") != 0)
 		return (0);
 	return (1);
 }
-/*
-int main(int argc, char *argv[])
-{
-	if (validator(argc, argv))
-		printf("Valid\n");
-	else
-		printf("Invalid\n");
-	if (is_all_digit(argv[1]))
-		printf("%s is all digits", argv[1]);
-	else
-		printf("%s is not all digits", argv[1]);
-}*/

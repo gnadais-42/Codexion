@@ -1,64 +1,88 @@
+/* ************************************************************************** */
+/*                                                                            */
+/*                                                        :::      ::::::::   */
+/*   acquire_dongles.c                                  :+:      :+:    :+:   */
+/*                                                    +:+ +:+         +:+     */
+/*   By: gnadais- <gnadais-@student.42porto.com>    +#+  +:+       +#+        */
+/*                                                +#+#+#+#+#+   +#+           */
+/*   Created: 2026/12/16 18:57:20 by gnadais-          #+#    #+#             */
+/*   Updated: 2026/12/16 18:57:20 by gnadais-         ###   ########.fr       */
+/*                                                                            */
+/* ************************************************************************** */
+
 #include "../codexion.h"
- 
-static int  dongle_off_cooldown(t_dongle *dongle, long cooldown);
-static int  acquire_dongle(t_dongle *dongle, t_sim *sim, int coder_id);
-static int  acquire_one(t_dongle *dongle, t_coder *coder);
- 
-static int  dongle_off_cooldown(t_dongle *dongle, long cooldown)
+
+/*
+** Takes both dongles at once, or neither: a coder never holds one dongle
+** while waiting for the other.
+*/
+static int	try_take_both(t_coder *coder)
 {
-    long    curr;
- 
-    if (dongle->last_used == 0)
-        return (1);
-    curr = get_time_ms();
-    return (curr - dongle->last_used >= cooldown);
+	t_lockset	set;
+	int			taken;
+
+	lock_neighbourhood(coder, &set);
+	taken = (is_free(coder->left, coder->sim)
+			&& is_free(coder->right, coder->sim)
+			&& may_use(coder->left, coder)
+			&& may_use(coder->right, coder));
+	if (taken)
+	{
+		heap_remove(&coder->left->heap, coder->id);
+		heap_remove(&coder->right->heap, coder->id);
+		coder->left->available = 0;
+		coder->right->available = 0;
+	}
+	unlock_neighbourhood(&set);
+	return (taken);
 }
- 
-static int acquire_dongle(t_dongle *dongle, t_sim *sim, int coder_id)
+
+/*
+** Between two tries the coder sleeps on a dongle's condition variable.
+** Releases broadcast on it; the 1 ms timeout covers changes on the other
+** dongles of the neighbourhood.
+*/
+static int	wait_for_both(t_coder *coder)
 {
-    pthread_mutex_lock(&dongle->mutex);
-    while (!sim_stopped(sim))
-    {
-        if (!is_first_in_heap(dongle, coder_id))
-            cond_wait(&dongle->cond, &dongle->mutex, sim->data.t_compile);
-        else if (!dongle_off_cooldown(dongle, sim->data.d_cooldown))
-            cond_wait(&dongle->cond, &dongle->mutex,
-                sim->data.d_cooldown - (get_time_ms() - dongle->last_used));
-        else
-            break ;
-    }
-    if (sim_stopped(sim))
-    {
-        pthread_mutex_unlock(&dongle->mutex);
-        return (0);
-    }
-    return (1);
+	while (!sim_stopped(coder->sim))
+	{
+		if (try_take_both(coder))
+			return (1);
+		pthread_mutex_lock(&coder->left->mutex);
+		cond_wait(&coder->left->cond, &coder->left->mutex, 1);
+		pthread_mutex_unlock(&coder->left->mutex);
+	}
+	return (0);
 }
- 
-static int acquire_one(t_dongle *dongle, t_coder *coder)
+
+/*
+** With a single coder there is a single dongle: the coder takes it and can
+** never compile, so it waits until the monitor declares the burnout.
+*/
+static int	lonely_coder(t_coder *coder)
 {
-    if (!create_request(dongle, coder))
-        return (0);
-    if (!acquire_dongle(dongle, coder->sim, coder->id))
-        return (0);
-    print_message(coder->sim, coder, "has taken a dongle");
-    return (1);
+	print_message(coder->sim, coder, "has taken a dongle");
+	while (!sim_stopped(coder->sim))
+		usleep(500);
+	return (0);
 }
- 
-int acquire_dongles(t_coder *coder)
+
+int	acquire_dongles(t_coder *coder)
 {
-    t_dongle    *first;
-    t_dongle    *second;
- 
-    get_dongle_order(coder, &first, &second);
-    if (!acquire_one(first, coder))
-        return (0);
-    if (first == second)
-        return (1);
-    if (!acquire_one(second, coder))
-    {
-        pthread_mutex_unlock(&first->mutex);
-        return (0);
-    }
-    return (1);
+	t_request	request;
+
+	if (coder->left == coder->right)
+		return (lonely_coder(coder));
+	request = make_request(coder);
+	if (!add_request(coder->left, request)
+		|| !add_request(coder->right, request))
+	{
+		stop_simulation(coder->sim);
+		return (0);
+	}
+	if (!wait_for_both(coder))
+		return (0);
+	print_message(coder->sim, coder, "has taken a dongle");
+	print_message(coder->sim, coder, "has taken a dongle");
+	return (1);
 }

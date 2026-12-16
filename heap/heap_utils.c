@@ -1,50 +1,36 @@
+/* ************************************************************************** */
+/*                                                                            */
+/*                                                        :::      ::::::::   */
+/*   heap_utils.c                                       :+:      :+:    :+:   */
+/*                                                    +:+ +:+         +:+     */
+/*   By: gnadais- <gnadais-@student.42porto.com>    +#+  +:+       +#+        */
+/*                                                +#+#+#+#+#+   +#+           */
+/*   Created: 2026/12/16 18:57:20 by gnadais-          #+#    #+#             */
+/*   Updated: 2026/12/16 18:57:20 by gnadais-         ###   ########.fr       */
+/*                                                                            */
+/* ************************************************************************** */
+
 #include "../codexion.h"
 
-void    swap_node_requests(t_heap_node *a, t_heap_node *b)
+void	swap_node_requests(t_heap_node *a, t_heap_node *b)
 {
-    t_request   tmp;
+	t_request	tmp;
 
-    tmp = a->request;
-    a->request = b->request;
-    b->request = tmp;
+	tmp = a->request;
+	a->request = b->request;
+	b->request = tmp;
 }
 
-int  get_mask(int index)
+/*
+** Returns the highest set bit of index, shifted right by one: the first
+** bit of the path from the root to the node at that index.
+*/
+int	get_mask(int index)
 {
-    int mask;
+	int	mask;
 
-    mask = 1;
-    while (mask <= index)
-        mask <<= 1;
-    return (mask >> 2);
-}
-
-
-void    print_heap(t_heap *heap)
-{
-    t_heap_node *curr;
-    int i;
-    int index;
-    int mask;
-
-    i = 0;
-    while (i < heap->size)
-    {
-        index = i + 1;
-        mask = 1;
-        while (mask <= index)
-            mask <<= 1;
-        mask >>= 2;
-        curr = heap->head;
-        while (mask > 0)
-        {
-            if (mask & index)
-                curr = curr->right;
-            else
-                curr = curr->left;
-            mask >>= 1;
-        }
-        printf("| %d: %ld\n", i, curr->request.deadline);
-        i++;
-    }
+	mask = 1;
+	while (mask <= index)
+		mask <<= 1;
+	return (mask >> 2);
 }
